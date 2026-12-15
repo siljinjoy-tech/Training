@@ -1,76 +1,27 @@
 
-/*
-  CLOUD & AI SUPPORT ENGINEERING LAB
-  Version 6.0
+// CLOUD & AI SUPPORT ENGINEERING LAB
+// Independent Technical Support Diagnostics Toolkit
+// Version 5.0
 
-  Beginner-friendly explanations across all tools.
-  Uses simulated diagnostics and rule-based analysis.
-*/
-
-// =====================================================
-// 1. COMMON HELPER FUNCTIONS
-// =====================================================
-
+// COMMON HELPER: Safely display user-provided text
 function escapeHTML(value) {
-    return String(value).replace(/[&<>"']/g, char => ({
+    return String(value).replace(/[&<>"']/g, character => ({
         "&": "&amp;",
         "<": "&lt;",
         ">": "&gt;",
         '"': "&quot;",
         "'": "&#39;"
-    })[char]);
+    })[character]);
 }
 
-function renderExplanation(title, meaning, investigations) {
-    return `
-        <div class="explanation">
-            <h4>What does this mean?</h4>
-            <p>${escapeHTML(meaning)}</p>
-
-            <h4>What should I investigate?</h4>
-            <ul>
-                ${investigations.map(item =>
-                    `<li>${escapeHTML(item)}</li>`
-                ).join("")}
-            </ul>
-        </div>
-    `;
-}
-
+// COMMON HELPER: Format lists safely
 function formatList(items) {
     return items.length
         ? items.map(item => `<li>${escapeHTML(item)}</li>`).join("")
         : "<li>None detected</li>";
 }
 
-function getStatusInfo(code) {
-    const statuses = {
-        200: ["OK", "The request was completed successfully."],
-        201: ["Created", "A new resource was successfully created."],
-        204: ["No Content", "The request succeeded, but the server returned no response body."],
-        301: ["Moved Permanently", "The requested resource has moved to another URL."],
-        302: ["Found", "The resource is temporarily available at another URL."],
-        400: ["Bad Request", "The request contains invalid or missing information."],
-        401: ["Unauthorized", "The request could not be authenticated."],
-        403: ["Forbidden", "The user or application does not have permission to access this resource."],
-        404: ["Not Found", "The requested endpoint or resource could not be found."],
-        408: ["Request Timeout", "The request took too long to complete."],
-        409: ["Conflict", "The request conflicts with the current state of a resource."],
-        422: ["Unprocessable Content", "The request was understood, but its data could not be processed."],
-        429: ["Too Many Requests", "The request limit has been exceeded."],
-        500: ["Internal Server Error", "The server encountered an unexpected problem."],
-        502: ["Bad Gateway", "A gateway received an invalid response from another service."],
-        503: ["Service Unavailable", "The service is temporarily unable to handle requests."],
-        504: ["Gateway Timeout", "A gateway did not receive a timely response from another service."]
-    };
-
-    return statuses[code] || null;
-}
-
-// =====================================================
-// 2. NAVIGATION
-// =====================================================
-
+// 1. SIDEBAR NAVIGATION
 function showTool(toolId, button) {
     document.querySelectorAll(".tool").forEach(tool => {
         tool.classList.remove("active");
@@ -91,300 +42,448 @@ function showTool(toolId, button) {
     }
 }
 
-// =====================================================
-// 3. HTTP STATUS CODE ANALYZER
-// =====================================================
-
+// 2. HTTP STATUS CODE ANALYZER
 function analyzeStatus() {
-    const input = document.getElementById("statusCode").value.trim();
+    const code = Number(document.getElementById("statusCode").value);
     const result = document.getElementById("statusResult");
-    const code = Number(input);
 
-    if (!input || !Number.isInteger(code) || code < 100 || code > 599) {
-        result.textContent = "Please enter a valid HTTP status code between 100 and 599.";
+    if (!Number.isInteger(code) || code < 100 || code > 599) {
+        result.textContent =
+            "Please enter a valid HTTP status code (100-599).";
         return;
     }
 
-    const status = getStatusInfo(code);
-    const category = Math.floor(code / 100);
+    const diagnostics = {
+        200: ["OK - Request Successful",
+            "The server successfully processed the request.",
+            "Verify that the returned data matches expectations."],
 
-    const categories = {
-        1: "Informational response",
-        2: "Successful response",
-        3: "Redirection response",
-        4: "Client error",
-        5: "Server error"
+        201: ["Created",
+            "A new resource was successfully created.",
+            "Verify that the resource was created correctly."],
+
+        400: ["Bad Request",
+            "The server could not process invalid input.",
+            "Check request parameters, JSON structure and required fields."],
+
+        401: ["Unauthorized",
+            "Authentication credentials are missing or invalid.",
+            "Verify API tokens, authentication methods and authorization headers."],
+
+        403: ["Forbidden",
+            "The server understood the request but refused access.",
+            "Check user permissions, account access and API scopes."],
+
+        404: ["Not Found",
+            "The requested resource or endpoint could not be found.",
+            "Verify the API endpoint, resource ID and URL."],
+
+        408: ["Request Timeout",
+            "The request took too long.",
+            "Check network connectivity and request latency."],
+
+        409: ["Conflict",
+            "The request conflicts with the current resource state.",
+            "Check for duplicate operations or conflicting updates."],
+
+        422: ["Unprocessable Content",
+            "The server understood the request but could not process its content.",
+            "Validate the submitted data and required fields."],
+
+        429: ["Too Many Requests",
+            "The client exceeded the allowed request rate.",
+            "Check rate limits and Retry-After headers."],
+
+        500: ["Internal Server Error",
+            "The server encountered an unexpected condition.",
+            "Investigate server logs and error traces."],
+
+        502: ["Bad Gateway",
+            "A gateway received an invalid response from an upstream server.",
+            "Investigate upstream services and gateway logs."],
+
+        503: ["Service Unavailable",
+            "The server is temporarily unable to handle the request.",
+            "Check service availability and maintenance status."],
+
+        504: ["Gateway Timeout",
+            "A gateway did not receive a timely response from an upstream server.",
+            "Investigate upstream response times and network connectivity."]
     };
 
-    let meaning = status
-        ? status[1]
-        : `This is a ${categories[category].toLowerCase()}. The exact meaning depends on the HTTP status code and API documentation.`;
+    const diagnostic = diagnostics[code];
 
-    let investigations = [];
-
-    if (category === 2) {
-        investigations = [
-            "Verify that the expected data was returned.",
-            "Check whether the application processed the response correctly.",
-            "Look for missing or unexpected fields."
-        ];
-    } else if (category === 3) {
-        investigations = [
-            "Check the redirect destination.",
-            "Verify the requested URL.",
-            "Check whether the application handles redirects correctly."
-        ];
-    } else if (category === 4) {
-        investigations = [
-            "Check the request URL, parameters and request body.",
-            "Verify authentication and permissions where relevant.",
-            "Compare the request with the API documentation."
-        ];
-    } else if (category === 5) {
-        investigations = [
-            "Check application and server logs.",
-            "Investigate upstream service availability.",
-            "Check response times and recent service failures.",
-            "Record the request ID if available."
-        ];
+    if (diagnostic) {
+        result.innerHTML = `
+            <h3>${code} - ${escapeHTML(diagnostic[0])}</h3>
+            <p><strong>Explanation:</strong></p>
+            <p>${escapeHTML(diagnostic[1])}</p>
+            <p><strong>Recommended Troubleshooting:</strong></p>
+            <p>${escapeHTML(diagnostic[2])}</p>
+        `;
     } else {
-        investigations = [
-            "Review the HTTP response headers.",
-            "Check the API documentation.",
-            "Verify how the application handles this response."
-        ];
+        result.innerHTML = `
+            <h3>HTTP Status Code: ${code}</h3>
+            <p>No specific diagnostic entry is available.</p>
+            <p>Investigate the response body and application logs.</p>
+        `;
     }
-
-    result.innerHTML = `
-        <h3>HTTP Status Analysis</h3>
-        <h4>${code} - ${escapeHTML(status ? status[0] : categories[category])}</h4>
-        <p><strong>Category:</strong> ${escapeHTML(categories[category])}</p>
-        ${renderExplanation("Status explanation", meaning, investigations)}
-    `;
 }
 
-// =====================================================
-// 4. API RESPONSE ANALYZER
-// =====================================================
-
+// 3. ADVANCED API RESPONSE ANALYZER
 function analyzeAPI() {
-    const input = document.getElementById("apiInput").value;
+    const input = document.getElementById("apiInput").value.trim();
     const result = document.getElementById("apiResult");
 
-    if (!input.trim()) {
+    if (!input) {
         result.textContent = "Please paste an API response first.";
         return;
     }
 
+    let data;
+
+    // LEVEL 1: Parse JSON and identify its structure
     try {
-        const data = JSON.parse(input);
-
-        const type = Array.isArray(data)
-            ? "Array"
-            : data === null
-                ? "Null"
-                : typeof data;
-
-        const isObject = data !== null &&
-            typeof data === "object" &&
-            !Array.isArray(data);
-
-        const fields = isObject ? Object.keys(data).length : 0;
-
-        if (!isObject) {
-            result.innerHTML = `
-                <h3>API Response Successfully Parsed</h3>
-                <p><strong>Response type:</strong> ${escapeHTML(type)}</p>
-                <p><strong>Top-level fields:</strong> ${fields}</p>
-                ${renderExplanation(
-                    "Response structure",
-                    "The JSON is valid, but it is not an object containing named response fields.",
-                    [
-                        "Check the API documentation to understand the returned structure.",
-                        "Verify whether the application expects an object, array or individual value."
-                    ]
-                )}
-                <h4>Original Response</h4>
-                <pre>${escapeHTML(JSON.stringify(data, null, 2))}</pre>
-            `;
-            return;
-        }
-
-        const code = data.code ?? data.statusCode ?? data.status;
-        const success = data.success;
-        const message = data.message;
-        const requestId = data.request_id ?? data.requestId;
-        const error = data.error;
-
-        const errorObject = error && typeof error === "object"
-            ? error
-            : {};
-
-        const errorType = errorObject.type ?? errorObject.name;
-        const errorMessage = errorObject.message ??
-            (typeof error === "string" ? error : null);
-
-        const retryAfter = errorObject.retry_after ??
-            data.retry_after ?? data.retryAfter;
-
-        let meaning = "The API returned valid JSON. However, the response alone does not confirm whether the operation succeeded.";
-
-        let investigations = [
-            "Compare the response with the API documentation.",
-            "Check whether the returned data matches what the application expected.",
-            "Use the request ID to search available application logs, if supported."
-        ];
-
-        const numericCode = Number(code);
-        const status = Number.isFinite(numericCode)
-            ? getStatusInfo(numericCode)
-            : null;
-
-        if (success === true) {
-            meaning = "The API reports that the operation succeeded. This does not necessarily mean the application received every piece of data it expected.";
-
-            investigations = [
-                "Verify that the returned data is complete.",
-                "Check whether the application processed the response correctly.",
-                "Look for missing or unexpected fields."
-            ];
-        } else if (success === false) {
-            meaning = message
-                ? `The API reports that the operation failed. Its message says: ${message}`
-                : "The API reports that the requested operation failed.";
-
-            investigations = [
-                "Read the error details returned by the API.",
-                "Check the request body and parameters.",
-                "Look for the same request ID in available logs.",
-                "Compare the request with the API documentation."
-            ];
-        }
-
-        if (status) {
-            meaning += ` Response code ${numericCode} (${status[0]}): ${status[1]}`;
-        } else if (code !== undefined) {
-            meaning += ` The response includes code ${code}; check the API documentation to confirm its meaning.`;
-        }
-
-        // More specific investigation guidance for common problems
-        if (numericCode === 429) {
-            investigations = [
-                "Check the number of requests being sent.",
-                "Compare usage with the configured rate limit.",
-                "Respect the retry-after value if supplied.",
-                "Check whether the application is retrying too frequently."
-            ];
-        } else if (numericCode === 401) {
-            investigations = [
-                "Verify the API key or authentication token.",
-                "Check whether the credentials have expired or been revoked.",
-                "Verify authentication headers.",
-                "Confirm the correct project and environment."
-            ];
-        } else if (numericCode === 403) {
-            investigations = [
-                "Check the user's permissions.",
-                "Verify account and project access.",
-                "Review API scopes and assigned roles."
-            ];
-        } else if (numericCode === 404) {
-            investigations = [
-                "Check the API endpoint URL.",
-                "Verify the resource ID.",
-                "Confirm that the resource exists in the correct environment."
-            ];
-        } else if (numericCode === 400 || numericCode === 422) {
-            investigations = [
-                "Validate the JSON request body.",
-                "Check required fields and data types.",
-                "Compare request parameters with the API documentation."
-            ];
-        } else if ([500, 502, 503, 504].includes(numericCode)) {
-            investigations = [
-                "Check service availability.",
-                "Review server and upstream logs.",
-                "Check response times and timeout settings.",
-                "Record the request ID for further investigation."
-            ];
-        }
-
-        const fieldRows = Object.entries(data).map(([key, value]) => `
-            <tr>
-                <td><strong>${escapeHTML(key)}</strong></td>
-                <td>${escapeHTML(
-                    value === null
-                        ? "null"
-                        : typeof value === "object"
-                            ? JSON.stringify(value)
-                            : String(value)
-                )}</td>
-            </tr>
-        `).join("");
-
-        result.innerHTML = `
-            <h3>API Response Analysis Complete</h3>
-
-            <h4>Technical Summary</h4>
-            <p><strong>Response type:</strong> ${escapeHTML(type)}</p>
-            <p><strong>Top-level fields:</strong> ${fields}</p>
-            <p><strong>JSON validity:</strong> Valid</p>
-            <p><strong>Success indicator:</strong> ${success === true ? "True" : success === false ? "False" : "Not provided"}</p>
-            <p><strong>Response code:</strong> ${code !== undefined ? escapeHTML(code) : "Not provided"}</p>
-            <p><strong>Request ID:</strong> ${escapeHTML(requestId ?? "Not provided")}</p>
-            <p><strong>Error type:</strong> ${escapeHTML(errorType ?? "Not provided")}</p>
-            <p><strong>Error message:</strong> ${escapeHTML(errorMessage ?? "Not provided")}</p>
-            <p><strong>Retry after:</strong> ${retryAfter !== undefined ? escapeHTML(retryAfter) + " seconds" : "Not provided"}</p>
-
-            ${renderExplanation("API explanation", meaning, investigations)}
-
-            <h4>Response Fields</h4>
-            <div style="overflow-x:auto;">
-                <table>
-                    <thead>
-                        <tr><th>Field</th><th>Value</th></tr>
-                    </thead>
-                    <tbody>${fieldRows}</tbody>
-                </table>
-            </div>
-
-            <h4>Original Response</h4>
-            <pre>${escapeHTML(JSON.stringify(data, null, 2))}</pre>
-
-            <p><em>Note: This is a rule-based interpretation, not a confirmed root cause. Verify findings against the API documentation and available logs.</em></p>
-        `;
-
+        data = JSON.parse(input);
     } catch (error) {
         result.innerHTML = `
             <h3>Invalid API Response</h3>
-            ${renderExplanation(
-                "Invalid JSON",
-                "The text entered could not be parsed as valid JSON. The API response may have been copied incorrectly or may not be JSON.",
-                [
-                    "Check double quotation marks around property names.",
-                    "Check commas between fields.",
-                    "Remove trailing commas.",
-                    "Make sure all brackets and quotation marks are closed."
-                ]
-            )}
-            <p><strong>Technical detail:</strong> ${escapeHTML(error.message)}</p>
+            <p><strong>JSON parsing error:</strong>
+            ${escapeHTML(error.message)}</p>
+
+            <h4>What to investigate</h4>
+            <ul>
+                <li>Are property names enclosed in double quotes?</li>
+                <li>Are commas placed correctly?</li>
+                <li>Are opening and closing brackets present?</li>
+                <li>Is the response actually JSON?</li>
+            </ul>
         `;
+        return;
     }
+
+    const type = Array.isArray(data)
+        ? "Array"
+        : data === null
+            ? "Null"
+            : typeof data === "object"
+                ? "Object"
+                : typeof data === "string"
+                    ? "String"
+                    : typeof data === "number"
+                        ? "Number"
+                        : "Boolean";
+
+    const isObject = data !== null &&
+        typeof data === "object" &&
+        !Array.isArray(data);
+
+    const fields = isObject || Array.isArray(data)
+        ? data.length !== undefined && Array.isArray(data)
+            ? data.length
+            : Object.keys(data).length
+        : 0;
+
+    // Read common response fields
+    function getValue(source, keys) {
+        if (!source || typeof source !== "object") {
+            return undefined;
+        }
+
+        for (const key of keys) {
+            if (source[key] !== undefined && source[key] !== null) {
+                return source[key];
+            }
+        }
+
+        return undefined;
+    }
+
+    // LEVEL 2: Inspect response structure and fields
+    const httpStatusValue = getValue(data, [
+        "status",
+        "statusCode",
+        "httpStatus"
+    ]);
+
+    const applicationCode = getValue(data, ["code"]);
+
+    const message = getValue(data, [
+        "message",
+        "detail",
+        "description"
+    ]);
+
+    const requestId = getValue(data, [
+        "request_id",
+        "requestId",
+        "trace_id"
+    ]);
+
+    const success = getValue(data, ["success"]);
+
+    const retryAfter = getValue(data, [
+        "retry_after",
+        "retryAfter"
+    ]);
+
+    const errorObject = getValue(data, ["error"]);
+
+    // Only identify an HTTP status when explicitly provided
+    const hasHttpStatus =
+        httpStatusValue !== undefined &&
+        Number.isInteger(Number(httpStatusValue)) &&
+        Number(httpStatusValue) >= 100 &&
+        Number(httpStatusValue) <= 599;
+
+    const httpStatus = hasHttpStatus
+        ? Number(httpStatusValue)
+        : null;
+
+    // Application code is not automatically an HTTP status
+    const hasApplicationCode = applicationCode !== undefined;
+
+    const errorDetails = errorObject &&
+        typeof errorObject === "object"
+        ? errorObject
+        : null;
+
+    const errorType = errorDetails
+        ? errorDetails.type || errorDetails.name || "Not specified"
+        : null;
+
+    const errorMessage = errorDetails
+        ? errorDetails.message || errorDetails.detail || "Not specified"
+        : null;
+
+    // Discover nested JSON field paths
+    const nestedFields = [];
+
+    function inspectNested(value, path, depth = 0) {
+        if (
+            depth > 5 ||
+            value === null ||
+            typeof value !== "object"
+        ) {
+            return;
+        }
+
+        for (const key of Object.keys(value)) {
+            const currentPath = path
+                ? `${path}.${key}`
+                : key;
+
+            nestedFields.push(currentPath);
+
+            inspectNested(value[key], currentPath, depth + 1);
+        }
+    }
+
+    if (data !== null && typeof data === "object") {
+        inspectNested(data, "");
+    }
+
+    // LEVEL 3: Rule-based diagnostic investigation
+    const findings = [];
+    const actions = [];
+
+    const combinedMessage = [
+        message,
+        errorMessage,
+        errorType
+    ].filter(Boolean).join(" ");
+
+    const numericCode = Number(applicationCode);
+
+    const isRateLimit =
+        httpStatus === 429 ||
+        numericCode === 429 ||
+        /rate.?limit|too many requests/i.test(combinedMessage);
+
+    const isAuthentication =
+        httpStatus === 401 ||
+        httpStatus === 403 ||
+        numericCode === 401 ||
+        numericCode === 403 ||
+        /unauthorized|forbidden|invalid api key|authentication/i.test(
+            combinedMessage
+        );
+
+    const isServerError =
+        (httpStatus !== null && httpStatus >= 500) ||
+        (numericCode >= 500 && numericCode <= 599);
+
+    const isClientError =
+        (httpStatus !== null && httpStatus >= 400 && httpStatus < 500) ||
+        (numericCode >= 400 && numericCode < 500);
+
+    if (success === false) {
+        findings.push("The response contains success: false.");
+
+        actions.push(
+            "Inspect the error message and identify which operation failed."
+        );
+    }
+
+    if (isRateLimit) {
+        findings.push("Rate limit exceeded or suspected.");
+
+        actions.push(
+            "Check the account or project request limits."
+        );
+
+        actions.push(
+            "Review request frequency and concurrent requests."
+        );
+
+        actions.push(
+            "Check retry behaviour and consider exponential backoff."
+        );
+
+        if (retryAfter !== undefined) {
+            actions.push(
+                `The response specifies retry_after: ${retryAfter}. Confirm its unit and meaning in the API documentation.`
+            );
+        }
+    }
+
+    if (isAuthentication) {
+        findings.push("Authentication or permission issue detected.");
+
+        actions.push(
+            "Verify API key validity, expiration and project association."
+        );
+
+        actions.push(
+            "Check authentication headers and required permissions."
+        );
+    }
+
+    if (isServerError) {
+        findings.push("Server-side or upstream error indicated.");
+
+        actions.push(
+            "Check service availability and relevant server logs."
+        );
+
+        actions.push(
+            "Investigate upstream dependencies and recent service changes."
+        );
+    }
+
+    if (isClientError && !isRateLimit && !isAuthentication) {
+        findings.push("Client request error indicated.");
+
+        actions.push(
+            "Check the endpoint, HTTP method and request parameters."
+        );
+
+        actions.push(
+            "Validate the request body against the API documentation."
+        );
+    }
+
+    if (findings.length === 0) {
+        if (
+            success === true ||
+            (httpStatus !== null &&
+                httpStatus >= 200 &&
+                httpStatus < 300)
+        ) {
+            findings.push(
+                "The response indicates a successful operation."
+            );
+
+            actions.push(
+                "Confirm that the returned data matches the expected result."
+            );
+        } else {
+            findings.push(
+                "No specific failure pattern was identified from the available fields."
+            );
+
+            actions.push(
+                "Review the API documentation and compare this response with the expected response."
+            );
+        }
+    }
+
+    // Safely display optional response fields
+    const statusHTML = hasHttpStatus
+        ? `<p><strong>HTTP status field:</strong> ${escapeHTML(httpStatus)}</p>`
+        : `<p><strong>HTTP status:</strong> Not provided in this JSON body.</p>`;
+
+    const applicationHTML = hasApplicationCode
+        ? `<p><strong>Application code:</strong> ${escapeHTML(applicationCode)}</p>`
+        : "";
+
+    const successHTML = success !== undefined
+        ? `<p><strong>Success indicator:</strong> ${escapeHTML(success)}</p>`
+        : `<p><strong>Success indicator:</strong> Not provided</p>`;
+
+    const errorHTML = errorObject !== undefined
+        ? `
+            <h4>Error Details</h4>
+            <p><strong>Error type:</strong>
+            ${escapeHTML(errorType || "Not specified")}</p>
+
+            <p><strong>Error message:</strong>
+            ${escapeHTML(errorMessage || "Not specified")}</p>
+        `
+        : "";
+
+    // Display all three diagnostic levels
+    result.innerHTML = `
+        <h3>API Response Analysis Complete</h3>
+
+        <h4>1. Response Structure</h4>
+        <p><strong>JSON parsing:</strong> Successful</p>
+        <p><strong>Response type:</strong> ${escapeHTML(type)}</p>
+        <p><strong>Top-level fields:</strong> ${fields}</p>
+        <p><strong>Discovered field paths:</strong> ${nestedFields.length}</p>
+
+        <h4>2. Response Inspection</h4>
+        ${statusHTML}
+        ${applicationHTML}
+        ${successHTML}
+
+        <p><strong>Message:</strong>
+        ${escapeHTML(message ?? "Not provided")}</p>
+
+        <p><strong>Request ID:</strong>
+        ${escapeHTML(requestId ?? "Not provided")}</p>
+
+        <p><strong>Retry after:</strong>
+        ${escapeHTML(retryAfter ?? "Not provided")}</p>
+
+        ${errorHTML}
+
+        <h4>Detected Field Paths</h4>
+        <ul>${formatList(nestedFields)}</ul>
+
+        <h4>3. Diagnostic Findings</h4>
+        <ul>${formatList(findings)}</ul>
+
+        <h4>Recommended TSE Investigation</h4>
+        <ol>${actions.map(action =>
+            `<li>${escapeHTML(action)}</li>`
+        ).join("")}</ol>
+
+        <h4>Original API Response</h4>
+        <pre>${escapeHTML(JSON.stringify(data, null, 2))}</pre>
+
+        <p><em>Important: These are rule-based diagnostic suggestions.
+        Confirm the actual HTTP status, API documentation and logs
+        before identifying a root cause. A JSON body alone does not
+        establish the HTTP response status.</em></p>
+    `;
 }
 
-// =====================================================
-// 5. JSON INSPECTOR
-// =====================================================
-
+// 4. JSON INSPECTOR
 function inspectJSON() {
     const input = document.getElementById("jsonInput").value;
     const result = document.getElementById("jsonResult");
 
-    if (!input.trim()) {
-        result.textContent = "Please enter JSON to inspect.";
-        return;
-    }
-
     try {
         const data = JSON.parse(input);
 
@@ -392,55 +491,31 @@ function inspectJSON() {
             ? "Array"
             : data === null
                 ? "Null"
-                : typeof data;
+                : typeof data === "object"
+                    ? "Object"
+                    : typeof data;
 
         const fields = data !== null && typeof data === "object"
             ? Object.keys(data).length
             : 0;
 
         result.innerHTML = `
-            <h3>JSON Inspection Complete</h3>
-            <p><strong>JSON validity:</strong> Valid</p>
-            <p><strong>Data type:</strong> ${escapeHTML(type)}</p>
-            <p><strong>Top-level fields or entries:</strong> ${fields}</p>
-
-            ${renderExplanation(
-                "JSON explanation",
-                "Your JSON follows the correct syntax rules and can be read by a JSON parser. This confirms its structure is valid, but does not guarantee that the data is correct for the application.",
-                [
-                    "Check that required fields are present.",
-                    "Verify field names and data types.",
-                    "Compare the structure with the API documentation.",
-                    "Check whether null or empty values are expected."
-                ]
-            )}
-
-            <h4>Formatted JSON</h4>
+            <h3>Valid JSON</h3>
+            <p>Your JSON structure is valid.</p>
+            <p><strong>Type:</strong> ${escapeHTML(type)}</p>
+            <p><strong>Top-level fields:</strong> ${fields}</p>
             <pre>${escapeHTML(JSON.stringify(data, null, 2))}</pre>
         `;
-
     } catch (error) {
         result.innerHTML = `
             <h3>Invalid JSON</h3>
-            ${renderExplanation(
-                "JSON validation failed",
-                "The JSON parser could not understand the supplied text. This usually means there is a syntax error.",
-                [
-                    "Check quotation marks around property names.",
-                    "Check commas and brackets.",
-                    "Remove trailing commas.",
-                    "Review the parser error message to locate the problem."
-                ]
-            )}
-            <p><strong>Technical detail:</strong> ${escapeHTML(error.message)}</p>
+            <p>${escapeHTML(error.message)}</p>
+            <p>Check commas, quotation marks and brackets.</p>
         `;
     }
 }
 
-// =====================================================
-// 6. APPLICATION LOG ANALYZER
-// =====================================================
-
+// 5. APPLICATION LOG ANALYZER
 function analyzeLogs() {
     const logs = document.getElementById("logInput").value;
     const result = document.getElementById("logResult");
@@ -450,7 +525,9 @@ function analyzeLogs() {
         return;
     }
 
-    const lines = logs.split(/\r?\n/).filter(line => line.trim());
+    const lines = logs.split(/\r?\n/).filter(
+        line => line.trim() !== ""
+    );
 
     const errors = lines.filter(line =>
         /\b(ERROR|EXCEPTION|FATAL)\b/i.test(line)
@@ -486,17 +563,17 @@ function analyzeLogs() {
         )
     )];
 
-    const latency = lines.flatMap(line =>
+    const latencyMatches = lines.flatMap(line =>
         [...line.matchAll(/latency_ms=(\d+)/gi)]
             .map(match => Number(match[1]))
     );
 
-    const timeouts = lines.flatMap(line =>
+    const timeoutMatches = lines.flatMap(line =>
         [...line.matchAll(/timeout_ms=(\d+)/gi)]
             .map(match => Number(match[1]))
     );
 
-    const retries = lines.filter(line =>
+    const retryLines = lines.filter(line =>
         /\bretry(?:ing)?\b/i.test(line)
     );
 
@@ -507,50 +584,68 @@ function analyzeLogs() {
 
     const incidents = [];
 
-    if (statusCodes.includes("429") || reasons.includes("RPM_LIMIT_EXCEEDED")) {
-        incidents.push("Possible rate-limit problem detected.");
+    if (
+        statusCodes.includes("429") ||
+        reasons.includes("RPM_LIMIT_EXCEEDED")
+    ) {
+        incidents.push({
+            title: "Rate Limit Exceeded",
+            severity: "High",
+            evidence: "HTTP 429 or RPM_LIMIT_EXCEEDED detected.",
+            cause: "Request volume may have exceeded the configured request limit.",
+            action: "Check request volume, account limits, Retry-After values and backoff."
+        });
     }
 
-    if (statusCodes.includes("401") || reasons.includes("INVALID_API_KEY")) {
-        incidents.push("Possible authentication problem detected.");
-    }
-
-    if (statusCodes.includes("403")) {
-        incidents.push("Possible permission or access problem detected.");
-    }
-
-    if (statusCodes.includes("404")) {
-        incidents.push("Possible missing endpoint or resource detected.");
-    }
-
-    if (statusCodes.some(code => ["500", "502", "503", "504"].includes(code))) {
-        incidents.push("Possible server or upstream service problem detected.");
+    if (
+        statusCodes.includes("401") ||
+        reasons.includes("INVALID_API_KEY")
+    ) {
+        incidents.push({
+            title: "Authentication Failure",
+            severity: "High",
+            evidence: "HTTP 401 or INVALID_API_KEY detected.",
+            cause: "The API key may be incorrect, expired, revoked or configured for the wrong environment.",
+            action: "Verify the API key, its status, project association and authentication headers."
+        });
     }
 
     if (lines.some(line => /timeout|high response latency/i.test(line))) {
-        incidents.push("Possible performance or timeout problem detected.");
+        incidents.push({
+            title: "Upstream Latency or Timeout",
+            severity: "Medium",
+            evidence: "Latency warning or timeout message detected.",
+            cause: "An upstream service may be overloaded or experiencing delays.",
+            action: "Check upstream availability, response times, network connectivity and timeout settings."
+        });
     }
 
-    if (lines.some(line => /\b(recovered|returned to normal|completed successfully)\b/i.test(line))) {
-        incidents.push("A service recovery or successful completion message was detected.");
+    if (lines.some(line =>
+        /\b(recovered|returned to normal|completed successfully)\b/i.test(line)
+    )) {
+        incidents.push({
+            title: "Service Recovery Detected",
+            severity: "Info",
+            evidence: "A recovery or successful completion message was found.",
+            cause: "The application appears to have recovered in the supplied logs.",
+            action: "Confirm that error rates remain normal and investigate the original incident."
+        });
     }
 
-    let meaning = `The analyzer examined ${lines.length} log lines. It found ${errors.length} error entries, ${warnings.length} warning entries and ${info.length} information entries.`;
-
-    if (incidents.length) {
-        meaning += " The log text also contains patterns that may indicate one or more incidents.";
-    } else {
-        meaning += " No specific incident patterns were identified by the current rules.";
-    }
-
-    const investigations = [
-        "Start with the error entries and identify the affected service.",
-        "Use request IDs to connect related events across available logs.",
-        "Compare timestamps to understand the order of events.",
-        "Check warning messages for possible early indicators.",
-        "Compare HTTP status codes with the API documentation.",
-        "Confirm whether the issue is still happening or has recovered."
-    ];
+    const incidentHTML = incidents.length
+        ? incidents.map(incident => `
+            <div class="diagnostic-incident">
+                <h4>${escapeHTML(incident.title)}
+                (${escapeHTML(incident.severity)})</h4>
+                <p><strong>Evidence:</strong>
+                ${escapeHTML(incident.evidence)}</p>
+                <p><strong>Possible cause:</strong>
+                ${escapeHTML(incident.cause)}</p>
+                <p><strong>Recommended investigation:</strong>
+                ${escapeHTML(incident.action)}</p>
+            </div>
+        `).join("")
+        : "<p>No specific incident patterns were detected.</p>";
 
     result.innerHTML = `
         <h3>Log Analysis Complete</h3>
@@ -560,8 +655,6 @@ function analyzeLogs() {
         <p><strong>Potential errors:</strong> ${errors.length}</p>
         <p><strong>Warnings:</strong> ${warnings.length}</p>
         <p><strong>Information messages:</strong> ${info.length}</p>
-
-        ${renderExplanation("Log analysis explanation", meaning, investigations)}
 
         <h4>Detected HTTP Error Status Codes</h4>
         <ul>${formatList(statusCodes)}</ul>
@@ -573,108 +666,92 @@ function analyzeLogs() {
         <ul>${formatList(requestIds)}</ul>
 
         <h4>Performance Information</h4>
-        <p><strong>Latency values:</strong> ${latency.length ? latency.map(value => value + " ms").join(", ") : "None detected"}</p>
-        <p><strong>Timeout values:</strong> ${timeouts.length ? timeouts.map(value => value + " ms").join(", ") : "None detected"}</p>
-        <p><strong>Retry messages:</strong> ${retries.length}</p>
-        <p><strong>Retry delays:</strong> ${retryDelays.length ? retryDelays.map(value => value + " seconds").join(", ") : "None detected"}</p>
+        <p><strong>Latency values:</strong>
+        ${latencyMatches.length
+            ? latencyMatches.map(value => value + " ms").join(", ")
+            : "None detected"}</p>
 
-        <h4>Potential Incidents</h4>
-        <ul>${formatList(incidents)}</ul>
+        <p><strong>Timeout values:</strong>
+        ${timeoutMatches.length
+            ? timeoutMatches.map(value => value + " ms").join(", ")
+            : "None detected"}</p>
+
+        <p><strong>Retry messages:</strong> ${retryLines.length}</p>
+
+        <p><strong>Retry delays:</strong>
+        ${retryDelays.length
+            ? retryDelays.map(value => value + " seconds").join(", ")
+            : "None detected"}</p>
+
+        <h4>Incident Diagnosis</h4>
+        ${incidentHTML}
 
         <h4>Error Log Entries</h4>
-        <pre>${escapeHTML(errors.join("\n") || "No errors identified.")}</pre>
+        <pre>${escapeHTML(errors.length ? errors.join("\n") : "No errors identified.")}</pre>
 
         <h4>Warning Log Entries</h4>
-        <pre>${escapeHTML(warnings.join("\n") || "No warnings identified.")}</pre>
+        <pre>${escapeHTML(warnings.length ? warnings.join("\n") : "No warnings identified.")}</pre>
 
-        <p><em>Note: Log classifications and incident findings are rule-based suggestions, not confirmed root causes.</em></p>
+        <p><em>Diagnoses are rule-based suggestions, not confirmed root causes.</em></p>
     `;
 }
 
-// =====================================================
-// 7. TROUBLESHOOTING ASSISTANT
-// =====================================================
-
+// 6. TROUBLESHOOTING ASSISTANT
 function troubleshoot() {
     const issue = document.getElementById("issue").value;
     const result = document.getElementById("troubleResult");
 
-    const scenarios = {
-        login: {
-            title: "Login Problem",
-            meaning: "A user is unable to sign in to the application. This could involve credentials, authentication or account access.",
-            checks: [
-                "Verify the username and password.",
-                "Check whether the account is locked or disabled.",
-                "Inspect authentication and SSO logs.",
-                "Check whether other users can log in."
-            ]
-        },
-        slow: {
-            title: "Slow Application",
-            meaning: "The application is taking longer than expected to respond. The cause may involve the network, browser, application or backend service.",
-            checks: [
-                "Check network connectivity.",
-                "Compare response times for different users.",
-                "Inspect browser developer tools and network requests.",
-                "Review application and server performance logs."
-            ]
-        },
-        sync: {
-            title: "Synchronization Problem",
-            meaning: "Information is not transferring or updating correctly between connected systems.",
-            checks: [
-                "Verify the integration connection.",
-                "Check API authentication.",
-                "Inspect synchronization logs.",
-                "Verify field mapping and permissions.",
-                "Check when the last successful synchronization occurred."
-            ]
-        },
-        permission: {
-            title: "Permission Problem",
-            meaning: "A user cannot access a feature or resource. The issue may involve roles, permissions or access configuration.",
-            checks: [
-                "Verify the user's assigned role.",
-                "Check workspace and resource permissions.",
-                "Review access control settings.",
-                "Compare permissions with a working user."
-            ]
-        },
-        api: {
-            title: "API Problem",
-            meaning: "An application request is not behaving as expected. The problem may involve the endpoint, authentication, request data or server response.",
-            checks: [
-                "Verify the API endpoint and HTTP method.",
-                "Check authentication tokens and headers.",
-                "Validate the request body and parameters.",
-                "Inspect HTTP status codes and API logs.",
-                "Use the request ID to trace the request if available."
-            ]
-        }
+    const steps = {
+        login: [
+            "Verify username and password.",
+            "Check authentication and SSO configuration.",
+            "Inspect login errors and authentication logs.",
+            "Check whether the account is locked."
+        ],
+
+        slow: [
+            "Check network connectivity.",
+            "Inspect application response times.",
+            "Review server performance and resource usage.",
+            "Check browser console for errors."
+        ],
+
+        sync: [
+            "Verify integration connection.",
+            "Check API authentication.",
+            "Inspect synchronization logs.",
+            "Verify field mapping and permissions."
+        ],
+
+        permission: [
+            "Verify the user's assigned role.",
+            "Check workspace and resource permissions.",
+            "Review access control settings.",
+            "Compare permissions with a working user."
+        ],
+
+        api: [
+            "Verify the API endpoint and HTTP method.",
+            "Check authentication tokens.",
+            "Validate request headers and JSON body.",
+            "Inspect HTTP status codes and API logs."
+        ]
     };
 
-    const scenario = scenarios[issue];
-
-    if (!scenario) {
-        result.textContent = "Please select a troubleshooting issue.";
+    if (!steps[issue]) {
+        result.textContent = "Please select a valid issue.";
         return;
     }
 
     result.innerHTML = `
-        <h3>${escapeHTML(scenario.title)}</h3>
-        ${renderExplanation(
-            "Troubleshooting explanation",
-            scenario.meaning,
-            scenario.checks
-        )}
+        <h3>Investigation Checklist</h3>
+        <ol>${steps[issue].map(step =>
+            `<li>${escapeHTML(step)}</li>`
+        ).join("")}</ol>
     `;
 }
 
-// =====================================================
-// 8. API REQUEST TESTER
-// =====================================================
-
+// 7. API REQUEST TESTER
 async function sendRequest() {
     const method = document.getElementById("method").value;
     const url = document.getElementById("apiUrl").value.trim();
@@ -686,102 +763,56 @@ async function sendRequest() {
         return;
     }
 
-    const options = {
-        method,
-        headers: {}
-    };
+    try {
+        const parsedURL = new URL(url);
 
-    if (["POST", "PUT", "PATCH"].includes(method) && body.trim()) {
-        try {
-            JSON.parse(body);
-        } catch (error) {
-            result.innerHTML = `
-                <h3>Invalid Request Body</h3>
-                ${renderExplanation(
-                    "Request validation failed",
-                    "The request body is not valid JSON, so the request was not sent.",
-                    [
-                        "Check quotation marks and commas.",
-                        "Check opening and closing brackets.",
-                        "Make sure the JSON matches the API documentation."
-                    ]
-                )}
-                <p><strong>Technical detail:</strong> ${escapeHTML(error.message)}</p>
-            `;
-            return;
+        if (!["http:", "https:"].includes(parsedURL.protocol)) {
+            throw new Error("Only HTTP and HTTPS URLs are supported.");
         }
 
-        options.headers["Content-Type"] = "application/json";
-        options.body = body;
-    }
+        const options = {
+            method,
+            headers: {}
+        };
 
-    result.textContent = "Sending API request...";
+        if (["POST", "PUT", "PATCH"].includes(method)) {
+            if (body.trim()) {
+                JSON.parse(body);
+                options.headers["Content-Type"] = "application/json";
+                options.body = body;
+            }
+        }
 
-    try {
+        result.textContent = "Sending request...";
+
         const response = await fetch(url, options);
         const responseText = await response.text();
 
-        let meaning;
-        let investigations;
+        let formattedResponse = responseText;
 
-        if (response.ok) {
-            meaning = `The server returned HTTP ${response.status}. This is a successful HTTP response. However, you should still verify whether the returned data is what the application expected.`;
-
-            investigations = [
-                "Check the response body.",
-                "Verify that the expected data was returned.",
-                "Confirm that the application processed the response correctly."
-            ];
-        } else {
-            const status = getStatusInfo(response.status);
-
-            meaning = status
-                ? `The server returned HTTP ${response.status} (${status[0]}). ${status[1]}`
-                : `The server returned HTTP ${response.status}. Check the API documentation for the exact meaning.`;
-
-            investigations = [
-                "Check the response body for additional error details.",
-                "Verify the request URL, method and headers.",
-                "Check authentication and permissions where relevant.",
-                "Look for the request in available server logs."
-            ];
+        try {
+            formattedResponse = JSON.stringify(
+                JSON.parse(responseText),
+                null,
+                2
+            );
+        } catch (error) {
+            // Keep the original response if it is not JSON
         }
 
         result.innerHTML = `
-            <h3>API Request Completed</h3>
-
-            <h4>Technical Result</h4>
-            <p><strong>HTTP status:</strong> ${response.status}</p>
-            <p><strong>Status text:</strong> ${escapeHTML(response.statusText)}</p>
-            <p><strong>HTTP request successful:</strong> ${response.ok ? "Yes" : "No"}</p>
-
-            ${renderExplanation(
-                "Request explanation",
-                meaning,
-                investigations
-            )}
-
+            <h3>Request Completed</h3>
+            <p><strong>HTTP Status:</strong> ${response.status}</p>
+            <p><strong>Status:</strong> ${escapeHTML(response.statusText)}</p>
+            <p><strong>Successful:</strong> ${response.ok ? "Yes" : "No"}</p>
             <h4>Response Body</h4>
-            <pre>${escapeHTML(responseText || "Empty response body")}</pre>
+            <pre>${escapeHTML(formattedResponse)}</pre>
         `;
-
     } catch (error) {
         result.innerHTML = `
-            <h3>API Request Failed</h3>
-
-            ${renderExplanation(
-                "Request failure explanation",
-                "The browser could not complete the request. This does not automatically mean the API server is down. The problem could involve the network, URL, browser security restrictions or connection settings.",
-                [
-                    "Verify the endpoint URL.",
-                    "Check your internet connection.",
-                    "Check whether the API server is reachable.",
-                    "Check browser console and network errors.",
-                    "Check whether the API allows browser requests through CORS."
-                ]
-            )}
-
-            <p><strong>Technical detail:</strong> ${escapeHTML(error.message)}</p>
+            <h3>Request Failed</h3>
+            <p>${escapeHTML(error.message)}</p>
+            <p>Check the endpoint, network connection, JSON body and CORS restrictions.</p>
         `;
     }
 }

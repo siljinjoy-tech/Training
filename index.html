@@ -1,57 +1,99 @@
 
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>SaaS Support Diagnostics Toolkit</title>
-
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SaaS Support Diagnostics Toolkit</title>
+  <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
-
-    <header>
-        <h1>SaaS Support Diagnostics Toolkit</h1>
-        <p>Technical troubleshooting for SaaS Support Engineers</p>
-    </header>
+  <div class="app">
+    <aside class="sidebar">
+      <h2>🛠 SaaS Toolkit</h2>
+      <p class="side-label">DIAGNOSTICS</p>
+      <button class="nav active" onclick="showTool('status',this)">HTTP Status Analyzer</button>
+      <button class="nav" onclick="showTool('api',this)">API Response Analyzer</button>
+      <button class="nav" onclick="showTool('json',this)">JSON Inspector</button>
+      <button class="nav" onclick="showTool('logs',this)">Log Analyzer</button>
+      <button class="nav" onclick="showTool('troubleshoot',this)">Troubleshooting</button>
+      <button class="nav" onclick="showTool('tester',this)">API Request Tester</button>
+      <div class="sidebar-footer">Technical Support Engineering</div>
+    </aside>
 
     <main>
+      <header>
+        <div>
+          <h1>SaaS Support Diagnostics</h1>
+          <p>Technical investigation workspace</p>
+        </div>
+        <span class="online">● TOOLKIT READY</span>
+      </header>
 
-        <section class="analyzer">
+      <section id="status" class="tool active">
+        <h2>HTTP Status Code Analyzer</h2>
+        <p>Understand HTTP errors and recommended actions.</p>
+        <input id="statusCode" type="number" placeholder="Enter status code e.g. 401">
+        <button onclick="analyzeStatus()">Analyze Status</button>
+        <div id="statusResult" class="result">Your analysis will appear here.</div>
+      </section>
 
-            <h2>HTTP Status Code Analyzer</h2>
+      <section id="api" class="tool">
+        <h2>API Response Analyzer</h2>
+        <p>Paste an API response to inspect its structure.</p>
+        <textarea id="apiInput" placeholder='Paste API response here...'></textarea>
+        <button onclick="analyzeAPI()">Analyze Response</button>
+        <div id="apiResult" class="result">Waiting for API response.</div>
+      </section>
 
-            <p>
-                Enter an HTTP status code to understand
-                the issue and identify troubleshooting steps.
-            </p>
+      <section id="json" class="tool">
+        <h2>JSON Inspector</h2>
+        <p>Validate and format JSON data.</p>
+        <textarea id="jsonInput" placeholder='{"user":"John","status":"active"}'></textarea>
+        <button onclick="inspectJSON()">Validate & Format</button>
+        <div id="jsonResult" class="result">Waiting for JSON.</div>
+      </section>
 
-            <input
-                type="number"
-                id="statusCode"
-                placeholder="Example: 401"
-            >
+      <section id="logs" class="tool">
+        <h2>Application Log Analyzer</h2>
+        <p>Identify errors and warnings in application logs.</p>
+        <textarea id="logInput" placeholder="Paste application logs here..."></textarea>
+        <button onclick="analyzeLogs()">Analyze Logs</button>
+        <div id="logResult" class="result">Waiting for logs.</div>
+      </section>
 
-            <button onclick="analyzeStatus()">
-                Analyze Status Code
-            </button>
+      <section id="troubleshoot" class="tool">
+        <h2>Troubleshooting Assistant</h2>
+        <p>Select an issue to get an investigation checklist.</p>
+        <select id="issue">
+          <option value="login">User cannot log in</option>
+          <option value="slow">Application is slow</option>
+          <option value="sync">Integration not syncing</option>
+          <option value="permission">Permission issue</option>
+          <option value="api">API request failing</option>
+        </select>
+        <button onclick="troubleshoot()">Get Investigation Steps</button>
+        <div id="troubleResult" class="result">Select an issue to begin.</div>
+      </section>
 
-            <div id="result">
-                Your diagnostic results will appear here.
-            </div>
+      <section id="tester" class="tool">
+        <h2>API Request Tester</h2>
+        <p>Send a test HTTP request to an API endpoint.</p>
+        <select id="method">
+          <option>GET</option>
+          <option>POST</option>
+          <option>PUT</option>
+          <option>DELETE</option>
+        </select>
+        <input id="apiUrl" type="url" placeholder="https://api.example.com/users">
+        <textarea id="requestBody" placeholder='Request body for POST/PUT (JSON)'></textarea>
+        <button onclick="sendRequest()">Send Request</button>
+        <div id="testResult" class="result">Request results will appear here.</div>
+      </section>
 
-        </section>
-
+      <footer>Independent Technical Support Engineering Project | Version 2.0</footer>
     </main>
-
-    <footer>
-        <p>Independent Technical Support Engineering Project</p>
-    </footer>
-
-    <script src="app.js"></script>
-
+  </div>
+  <script src="app.js"></script>
 </body>
 </html>

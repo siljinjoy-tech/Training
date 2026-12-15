@@ -1,8 +1,9 @@
 
 // Cloud & AI Support Engineering Lab
 // Independent Technical Support Diagnostics Toolkit
+// Version 4.0
 
-// Helper: safely display user-provided text in HTML
+// HELPER: Safely display user-provided text
 function escapeHTML(value) {
     return String(value).replace(/[&<>"']/g, character => ({
         "&": "&amp;",
@@ -145,62 +146,71 @@ function analyzeLogs() {
         return;
     }
 
+    // Remove blank lines before counting
     const lines = logs.split(/\r?\n/).filter(line => line.trim() !== "");
 
-    // Identify error lines
+    // Classify by explicit log severity
     const errors = lines.filter(line =>
-        /\b(error|exception|failed|fatal)\b/i.test(line)
+        /\b(ERROR|EXCEPTION|FATAL)\b/i.test(line)
     );
 
-    // Identify warning lines, excluding errors to avoid double counting
     const warnings = lines.filter(line =>
-        !/\b(error|exception|failed|fatal)\b/i.test(line) &&
-        /\b(warning|timeout|retry)\b/i.test(line)
+        !/\b(ERROR|EXCEPTION|FATAL)\b/i.test(line) &&
+        /\b(WARNING|WARN)\b/i.test(line)
     );
 
-    // Identify informational messages
     const info = lines.filter(line =>
         /\bINFO\b/i.test(line)
     );
 
-    // Extract HTTP status codes
-    const statusCodes = lines
-        .map(line => {
-            const match = line.match(/\b(?:HTTP\s*)?([45]\d{2})\b/i);
-            return match ? match[1] : null;
-        })
-        .filter(Boolean);
+    // Extract HTTP error status codes only
+    const statusCodes = [...new Set(
+        lines.flatMap(line =>
+            [...line.matchAll(/\b(?:HTTP\s*)?([45]\d{2})\b/gi)]
+                .map(match => match[1])
+        )
+    )];
 
     // Extract request IDs
     const requestIds = [...new Set(
         lines.flatMap(line =>
-            [...line.matchAll(/request_id=([^\s]+)/gi)].map(match => match[1])
+            [...line.matchAll(/request_id=([^\s]+)/gi)]
+                .map(match => match[1])
         )
     )];
 
     // Extract diagnostic reason codes
     const reasons = [...new Set(
         lines.flatMap(line =>
-            [...line.matchAll(/reason=([A-Z0-9_]+)/gi)].map(match => match[1])
+            [...line.matchAll(/reason=([A-Z0-9_]+)/gi)]
+                .map(match => match[1])
         )
     )];
 
-    // Extract latency values
+    // Extract latency measurements
     const latencyMatches = lines.flatMap(line =>
-        [...line.matchAll(/latency_ms=(\d+)/gi)].map(match => Number(match[1]))
+        [...line.matchAll(/latency_ms=(\d+)/gi)]
+            .map(match => Number(match[1]))
     );
 
-    // Extract timeout values
+    // Extract timeout measurements
     const timeoutMatches = lines.flatMap(line =>
-        [...line.matchAll(/timeout_ms=(\d+)/gi)].map(match => Number(match[1]))
+        [...line.matchAll(/timeout_ms=(\d+)/gi)]
+            .map(match => Number(match[1]))
     );
 
-    // Extract retry attempts
+    // Extract retry messages
     const retryLines = lines.filter(line =>
-        /\bretry|retrying\b/i.test(line)
+        /\bretry(?:ing)?\b/i.test(line)
     );
 
-    // Detect incidents and generate investigation advice
+    // Extract configured retry delay
+    const retryDelays = lines.flatMap(line =>
+        [...line.matchAll(/retry_after=(\d+)/gi)]
+            .map(match => Number(match[1]))
+    );
+
+    // Generate diagnostic findings from log evidence
     const incidents = [];
 
     if (
@@ -242,7 +252,9 @@ function analyzeLogs() {
     }
 
     if (
-        lines.some(line => /recovered|returned to normal|completed successfully/i.test(line))
+        lines.some(line =>
+            /\b(recovered|returned to normal|completed successfully)\b/i.test(line)
+        )
     ) {
         incidents.push({
             title: "Service Recovery Detected",
@@ -253,15 +265,17 @@ function analyzeLogs() {
         });
     }
 
+    // Safely format lists
     const formatList = items => items.length
         ? items.map(item => `<li>${escapeHTML(item)}</li>`).join("")
         : "<li>None detected</li>";
 
+    // Format incident diagnosis
     const incidentHTML = incidents.length
         ? incidents.map(incident => `
             <div class="diagnostic-incident">
                 <h4>${escapeHTML(incident.title)}
-                    <span>(${escapeHTML(incident.severity)})</span>
+                    (${escapeHTML(incident.severity)})
                 </h4>
                 <p><strong>Evidence:</strong> ${escapeHTML(incident.evidence)}</p>
                 <p><strong>Possible cause:</strong> ${escapeHTML(incident.cause)}</p>
@@ -270,6 +284,7 @@ function analyzeLogs() {
         `).join("")
         : "<p>No specific incident patterns were detected. Review the full logs and application context.</p>";
 
+    // Display complete analysis
     result.innerHTML = `
         <h3>Log Analysis Complete</h3>
 
@@ -279,8 +294,8 @@ function analyzeLogs() {
         <p><strong>Warnings:</strong> ${warnings.length}</p>
         <p><strong>Information messages:</strong> ${info.length}</p>
 
-        <h4>Detected HTTP Status Codes</h4>
-        <ul>${formatList([...new Set(statusCodes)])}</ul>
+        <h4>Detected HTTP Error Status Codes</h4>
+        <ul>${formatList(statusCodes)}</ul>
 
         <h4>Detected Error Reasons</h4>
         <ul>${formatList(reasons)}</ul>
@@ -292,14 +307,15 @@ function analyzeLogs() {
         <p><strong>Latency values:</strong> ${latencyMatches.length ? latencyMatches.map(value => value + " ms").join(", ") : "None detected"}</p>
         <p><strong>Timeout values:</strong> ${timeoutMatches.length ? timeoutMatches.map(value => value + " ms").join(", ") : "None detected"}</p>
         <p><strong>Retry messages:</strong> ${retryLines.length}</p>
+        <p><strong>Retry delays:</strong> ${retryDelays.length ? retryDelays.map(value => value + " seconds").join(", ") : "None detected"}</p>
 
         <h4>Incident Diagnosis</h4>
         ${incidentHTML}
 
-        <h4>Errors</h4>
+        <h4>Error Log Entries</h4>
         <pre>${escapeHTML(errors.length ? errors.join("\n") : "No errors identified.")}</pre>
 
-        <h4>Warnings</h4>
+        <h4>Warning Log Entries</h4>
         <pre>${escapeHTML(warnings.length ? warnings.join("\n") : "No warnings identified.")}</pre>
 
         <p><em>Note: Diagnoses are rule-based suggestions from the supplied log text, not confirmed root causes.</em></p>

@@ -1,6 +1,17 @@
 
-// SaaS Support Diagnostics Toolkit
-// Complete JavaScript functionality
+// Cloud & AI Support Engineering Lab
+// Independent Technical Support Diagnostics Toolkit
+
+// Helper: safely display user-provided text in HTML
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[character]);
+}
 
 // 1. SIDEBAR NAVIGATION
 function showTool(toolId, button) {
@@ -12,8 +23,15 @@ function showTool(toolId, button) {
         nav.classList.remove("active");
     });
 
-    document.getElementById(toolId).classList.add("active");
-    button.classList.add("active");
+    const selectedTool = document.getElementById(toolId);
+
+    if (selectedTool) {
+        selectedTool.classList.add("active");
+    }
+
+    if (button) {
+        button.classList.add("active");
+    }
 }
 
 // 2. HTTP STATUS CODE ANALYZER
@@ -22,7 +40,7 @@ function analyzeStatus() {
     const result = document.getElementById("statusResult");
 
     if (!Number.isInteger(code) || code < 100 || code > 599) {
-        result.innerHTML = "Please enter a valid HTTP status code (100-599).";
+        result.textContent = "Please enter a valid HTTP status code (100-599).";
         return;
     }
 
@@ -47,11 +65,11 @@ function analyzeStatus() {
 
     if (diagnostic) {
         result.innerHTML = `
-            <h3>${code} - ${diagnostic[0]}</h3>
+            <h3>${code} - ${escapeHTML(diagnostic[0])}</h3>
             <p><strong>Explanation:</strong></p>
-            <p>${diagnostic[1]}</p>
+            <p>${escapeHTML(diagnostic[1])}</p>
             <p><strong>Recommended Troubleshooting:</strong></p>
-            <p>${diagnostic[2]}</p>
+            <p>${escapeHTML(diagnostic[2])}</p>
         `;
     } else {
         result.innerHTML = `
@@ -70,16 +88,26 @@ function analyzeAPI() {
     try {
         const data = JSON.parse(input);
 
+        const type = Array.isArray(data)
+            ? "Array"
+            : data === null
+                ? "Null"
+                : typeof data;
+
+        const fields = data !== null && typeof data === "object"
+            ? Object.keys(data).length
+            : 0;
+
         result.innerHTML = `
             <h3>API Response Successfully Parsed</h3>
-            <p><strong>Response Type:</strong> ${Array.isArray(data) ? "Array" : typeof data}</p>
-            <p><strong>Fields:</strong> ${Object.keys(data).length}</p>
-            <pre>${JSON.stringify(data, null, 2)}</pre>
+            <p><strong>Response Type:</strong> ${type}</p>
+            <p><strong>Fields:</strong> ${fields}</p>
+            <pre>${escapeHTML(JSON.stringify(data, null, 2))}</pre>
         `;
     } catch (error) {
         result.innerHTML = `
             <h3>Invalid API Response</h3>
-            <p>${error.message}</p>
+            <p>${escapeHTML(error.message)}</p>
             <p>Check the JSON structure and syntax.</p>
         `;
     }
@@ -96,48 +124,185 @@ function inspectJSON() {
         result.innerHTML = `
             <h3>Valid JSON</h3>
             <p>Your JSON structure is valid.</p>
-            <pre>${JSON.stringify(data, null, 2)}</pre>
+            <pre>${escapeHTML(JSON.stringify(data, null, 2))}</pre>
         `;
     } catch (error) {
         result.innerHTML = `
             <h3>Invalid JSON</h3>
-            <p>${error.message}</p>
+            <p>${escapeHTML(error.message)}</p>
             <p>Check commas, quotation marks and brackets.</p>
         `;
     }
 }
 
-// 5. APPLICATION LOG ANALYZER
+// 5. ADVANCED APPLICATION LOG ANALYZER
 function analyzeLogs() {
     const logs = document.getElementById("logInput").value;
     const result = document.getElementById("logResult");
 
     if (!logs.trim()) {
-        result.innerHTML = "Please paste application logs first.";
+        result.textContent = "Please paste application logs first.";
         return;
     }
 
-    const lines = logs.split("\n");
+    const lines = logs.split(/\r?\n/).filter(line => line.trim() !== "");
 
+    // Identify error lines
     const errors = lines.filter(line =>
-        /error|exception|failed|fatal/i.test(line)
+        /\b(error|exception|failed|fatal)\b/i.test(line)
     );
 
+    // Identify warning lines, excluding errors to avoid double counting
     const warnings = lines.filter(line =>
-        /warning|timeout|retry/i.test(line)
+        !/\b(error|exception|failed|fatal)\b/i.test(line) &&
+        /\b(warning|timeout|retry)\b/i.test(line)
     );
+
+    // Identify informational messages
+    const info = lines.filter(line =>
+        /\bINFO\b/i.test(line)
+    );
+
+    // Extract HTTP status codes
+    const statusCodes = lines
+        .map(line => {
+            const match = line.match(/\b(?:HTTP\s*)?([45]\d{2})\b/i);
+            return match ? match[1] : null;
+        })
+        .filter(Boolean);
+
+    // Extract request IDs
+    const requestIds = [...new Set(
+        lines.flatMap(line =>
+            [...line.matchAll(/request_id=([^\s]+)/gi)].map(match => match[1])
+        )
+    )];
+
+    // Extract diagnostic reason codes
+    const reasons = [...new Set(
+        lines.flatMap(line =>
+            [...line.matchAll(/reason=([A-Z0-9_]+)/gi)].map(match => match[1])
+        )
+    )];
+
+    // Extract latency values
+    const latencyMatches = lines.flatMap(line =>
+        [...line.matchAll(/latency_ms=(\d+)/gi)].map(match => Number(match[1]))
+    );
+
+    // Extract timeout values
+    const timeoutMatches = lines.flatMap(line =>
+        [...line.matchAll(/timeout_ms=(\d+)/gi)].map(match => Number(match[1]))
+    );
+
+    // Extract retry attempts
+    const retryLines = lines.filter(line =>
+        /\bretry|retrying\b/i.test(line)
+    );
+
+    // Detect incidents and generate investigation advice
+    const incidents = [];
+
+    if (
+        statusCodes.includes("429") ||
+        reasons.includes("RPM_LIMIT_EXCEEDED")
+    ) {
+        incidents.push({
+            title: "Rate Limit Exceeded",
+            severity: "High",
+            evidence: "HTTP 429 or RPM_LIMIT_EXCEEDED detected.",
+            cause: "Request volume may have exceeded the configured requests-per-minute limit.",
+            action: "Check request volume, account limits, Retry-After values and exponential backoff."
+        });
+    }
+
+    if (
+        statusCodes.includes("401") ||
+        reasons.includes("INVALID_API_KEY")
+    ) {
+        incidents.push({
+            title: "Authentication Failure",
+            severity: "High",
+            evidence: "HTTP 401 or INVALID_API_KEY detected.",
+            cause: "The API key may be incorrect, expired, revoked or configured for the wrong environment.",
+            action: "Verify the API key, its status, project association and authentication headers."
+        });
+    }
+
+    if (
+        lines.some(line => /timeout|high response latency/i.test(line))
+    ) {
+        incidents.push({
+            title: "Upstream Latency or Timeout",
+            severity: "Medium",
+            evidence: "Latency warning or timeout message detected.",
+            cause: "The upstream service may be overloaded, experiencing network delays or processing requests slowly.",
+            action: "Check upstream availability, response times, network connectivity and timeout settings."
+        });
+    }
+
+    if (
+        lines.some(line => /recovered|returned to normal|completed successfully/i.test(line))
+    ) {
+        incidents.push({
+            title: "Service Recovery Detected",
+            severity: "Info",
+            evidence: "A recovery or successful completion message was found.",
+            cause: "The application appears to have recovered in the supplied logs.",
+            action: "Confirm that error rates remain normal and investigate the original incident to prevent recurrence."
+        });
+    }
+
+    const formatList = items => items.length
+        ? items.map(item => `<li>${escapeHTML(item)}</li>`).join("")
+        : "<li>None detected</li>";
+
+    const incidentHTML = incidents.length
+        ? incidents.map(incident => `
+            <div class="diagnostic-incident">
+                <h4>${escapeHTML(incident.title)}
+                    <span>(${escapeHTML(incident.severity)})</span>
+                </h4>
+                <p><strong>Evidence:</strong> ${escapeHTML(incident.evidence)}</p>
+                <p><strong>Possible cause:</strong> ${escapeHTML(incident.cause)}</p>
+                <p><strong>Recommended investigation:</strong> ${escapeHTML(incident.action)}</p>
+            </div>
+        `).join("")
+        : "<p>No specific incident patterns were detected. Review the full logs and application context.</p>";
 
     result.innerHTML = `
         <h3>Log Analysis Complete</h3>
+
+        <h4>Log Summary</h4>
         <p><strong>Total log lines:</strong> ${lines.length}</p>
         <p><strong>Potential errors:</strong> ${errors.length}</p>
         <p><strong>Warnings:</strong> ${warnings.length}</p>
+        <p><strong>Information messages:</strong> ${info.length}</p>
+
+        <h4>Detected HTTP Status Codes</h4>
+        <ul>${formatList([...new Set(statusCodes)])}</ul>
+
+        <h4>Detected Error Reasons</h4>
+        <ul>${formatList(reasons)}</ul>
+
+        <h4>Request IDs</h4>
+        <ul>${formatList(requestIds)}</ul>
+
+        <h4>Performance Information</h4>
+        <p><strong>Latency values:</strong> ${latencyMatches.length ? latencyMatches.map(value => value + " ms").join(", ") : "None detected"}</p>
+        <p><strong>Timeout values:</strong> ${timeoutMatches.length ? timeoutMatches.map(value => value + " ms").join(", ") : "None detected"}</p>
+        <p><strong>Retry messages:</strong> ${retryLines.length}</p>
+
+        <h4>Incident Diagnosis</h4>
+        ${incidentHTML}
 
         <h4>Errors</h4>
-        <pre>${errors.length ? errors.join("\n") : "No errors identified."}</pre>
+        <pre>${escapeHTML(errors.length ? errors.join("\n") : "No errors identified.")}</pre>
 
         <h4>Warnings</h4>
-        <pre>${warnings.length ? warnings.join("\n") : "No warnings identified."}</pre>
+        <pre>${escapeHTML(warnings.length ? warnings.join("\n") : "No warnings identified.")}</pre>
+
+        <p><em>Note: Diagnoses are rule-based suggestions from the supplied log text, not confirmed root causes.</em></p>
     `;
 }
 
@@ -147,16 +312,46 @@ function troubleshoot() {
     const result = document.getElementById("troubleResult");
 
     const steps = {
-        login: ["Verify username and password.", "Check authentication and SSO configuration.", "Inspect login errors and authentication logs.", "Check whether the account is locked."],
-        slow: ["Check network connectivity.", "Inspect application response times.", "Review server performance and resource usage.", "Check browser console for errors."],
-        sync: ["Verify integration connection.", "Check API authentication.", "Inspect synchronization logs.", "Verify field mapping and permissions."],
-        permission: ["Verify the user's assigned role.", "Check workspace and resource permissions.", "Review access control settings.", "Compare permissions with a working user."],
-        api: ["Verify the API endpoint and HTTP method.", "Check authentication tokens.", "Validate request headers and JSON body.", "Inspect HTTP status codes and API logs."]
+        login: [
+            "Verify username and password.",
+            "Check authentication and SSO configuration.",
+            "Inspect login errors and authentication logs.",
+            "Check whether the account is locked."
+        ],
+        slow: [
+            "Check network connectivity.",
+            "Inspect application response times.",
+            "Review server performance and resource usage.",
+            "Check browser console for errors."
+        ],
+        sync: [
+            "Verify integration connection.",
+            "Check API authentication.",
+            "Inspect synchronization logs.",
+            "Verify field mapping and permissions."
+        ],
+        permission: [
+            "Verify the user's assigned role.",
+            "Check workspace and resource permissions.",
+            "Review access control settings.",
+            "Compare permissions with a working user."
+        ],
+        api: [
+            "Verify the API endpoint and HTTP method.",
+            "Check authentication tokens.",
+            "Validate request headers and JSON body.",
+            "Inspect HTTP status codes and API logs."
+        ]
     };
+
+    if (!steps[issue]) {
+        result.textContent = "Please select a valid issue.";
+        return;
+    }
 
     result.innerHTML = `
         <h3>Investigation Checklist</h3>
-        <ol>${steps[issue].map(step => `<li>${step}</li>`).join("")}</ol>
+        <ol>${steps[issue].map(step => `<li>${escapeHTML(step)}</li>`).join("")}</ol>
     `;
 }
 
@@ -168,7 +363,7 @@ async function sendRequest() {
     const result = document.getElementById("testResult");
 
     if (!url) {
-        result.innerHTML = "Please enter an API endpoint.";
+        result.textContent = "Please enter an API endpoint.";
         return;
     }
 
@@ -183,7 +378,7 @@ async function sendRequest() {
             }
         }
 
-        result.innerHTML = "Sending request...";
+        result.textContent = "Sending request...";
 
         const response = await fetch(url, options);
         const responseText = await response.text();
@@ -191,14 +386,14 @@ async function sendRequest() {
         result.innerHTML = `
             <h3>Request Completed</h3>
             <p><strong>HTTP Status:</strong> ${response.status}</p>
-            <p><strong>Status:</strong> ${response.statusText}</p>
+            <p><strong>Status:</strong> ${escapeHTML(response.statusText)}</p>
             <p><strong>Successful:</strong> ${response.ok ? "Yes" : "No"}</p>
-            <pre>${responseText.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</pre>
+            <pre>${escapeHTML(responseText)}</pre>
         `;
     } catch (error) {
         result.innerHTML = `
             <h3>Request Failed</h3>
-            <p>${error.message}</p>
+            <p>${escapeHTML(error.message)}</p>
             <p>Check the endpoint, network connection and CORS restrictions.</p>
         `;
     }
